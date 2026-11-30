@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "sync": "node scripts/sync-scenarios.mjs",
-    "check:data": "node scripts/sync-scenarios.mjs --check"
+    "sync": "node scripts/sync-scenarios.mjs && node scripts/sync-worker-config.mjs",
+    "check:data": "node scripts/sync-scenarios.mjs --check && node scripts/sync-worker-config.mjs --check"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"
