@@ -35,7 +35,7 @@ Expected project-site URL:
 From the `worker/` directory:
 
 ```bash
-npm install
+npm ci
 npx wrangler login
 npx wrangler secret put GROQ_API_KEY
 npm run deploy
