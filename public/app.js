@@ -386,7 +386,7 @@ function buildLocalDebrief() {
     const notGot = s.attacker.beats.filter(b => !state.progress.beatsHit.includes(b.id));
     strengths = got.map(b => `Demonstrated how ${b.label.toLowerCase()} can influence a target in a fictional scenario.`);
     if (!strengths.length) strengths.push('No persuasion lever was demonstrated.');
-    missed = notGot.map(b => `The simulation did not show the lever: ${b.label}.`);
+    missed = notGot.map(b => `Not recorded: ${b.label}.`);
   }
 
   if (!missed.length) missed = ['All key scenario indicators / levers were covered.'];

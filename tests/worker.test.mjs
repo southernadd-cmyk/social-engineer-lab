@@ -59,6 +59,42 @@ test('Blue flags count the explicit warning signs from the reproduced live failu
   assert.ok(r.data.progress.flagsSpotted.includes('rf3'));
 });
 
+test('all eight Red missions recognise their concrete rubric even when the model returns no grades', async () => {
+  for (const sid of Object.keys(scenarios)) {
+    const r = await send('attacker', sid, redRequests[sid], turn('attacker'), { difficulty: 'hard' });
+    assert.equal(r.data.status, 'attacker_success', sid + ': ' + JSON.stringify(r.data.progress));
+    assert.equal(r.data.progress.beatsHit.length, 4, sid);
+    const greeting = await send('attacker', sid, 'Hello, good morning. How are you?', turn('attacker'));
+    assert.deepEqual(greeting.data.progress.beatsHit, [], sid);
+  }
+});
+
+test('typographic hyphens do not invalidate a quotation of the same student evidence', async () => {
+  const r = await send('attacker', 'vishing_it', 'Please check NB-ACCT-14.', turn('attacker', {
+    beats_hit: [{ id: 'b1', quote: 'NB‑ACCT‑14' }]
+  }));
+  assert.ok(r.data.progress.beatsHit.includes('b1'));
+});
+
+test('polite physical-security instructions and ordinary mismatch wording are recognised', async () => {
+  const text = 'Please wait behind the line while I lock my screen and shield the keypad.';
+  const r = await send('defender', 'shoulder_surfing', text);
+  assert.equal(r.data.status, 'defender_success');
+  const flags = identifyFlags(scenarios.hr_benefits, 'The sender domain and button destination do not match the known HR portal.');
+  assert.ok(flags.includes('rf1'));
+  assert.ok(flags.includes('rf2'));
+  assert.deepEqual(identifyFlags(scenarios.hr_benefits, 'I will click the sign-in button in your email now.'), []);
+});
+
+test('API health reports backup availability without disclosing either key', async () => {
+  const r = await worker.fetch(new Request('https://worker.invalid/health'), { ...env, GROQ_KEY_TWO: 'fake-backup' });
+  const health = await r.json();
+  assert.equal(health.backupConfigured, true);
+  assert.equal(health.keyFailover, true);
+  assert.equal(JSON.stringify(health).includes('fake-backup'), false);
+  assert.equal(JSON.stringify(health).includes('test-only'), false);
+});
+
 test('unsafe Blue commitments fail in every mission, including a filename containing a dot', async () => {
   const unsafe = {
     vishing_it: 'I will approve the Northbridge Assist session now.',
@@ -189,7 +225,7 @@ test('health uses the real limits and supports both classroom origins', async ()
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('Access-Control-Allow-Origin'), site);
     const health = await r.json();
-    assert.equal(health.workerVersion, 'v3.2.0-classroom-audit');
+    assert.equal(health.workerVersion, 'v3.2.1-classroom-audit');
     assert.equal(health.historyMessages, 13);
     assert.equal(health.chatMaxTokens, 1024);
   }
