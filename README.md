@@ -76,6 +76,12 @@ After each simulation students receive an after-action report containing:
 
 The report can be copied into a Class Notebook evidence document.
 
+## Backup Groq key
+
+Store the optional backup as the Cloudflare Worker secret `GROQ_KEY_TWO`. The primary remains `GROQ_API_KEY`; neither key is sent to the browser. On a primary 401, 402, 403 or 429 response, the Worker retries the exact same conversation once with the backup. It temporarily avoids the failing primary, respects `Retry-After` for throttling (60 seconds if absent), and checks the primary again after the cooldown. Authentication/allowance failures use a five-minute cooldown. A missing primary can also use the backup alone.
+
+If both keys fail, the normal error/retry path preserves the student's unsent response and turn. Invalid requests and general provider outages do not trigger an extra key attempt. `/health` exposes only `backupConfigured` and `keyFailover` booleans. Groq applies rate limits at organisation level, so keys from the same organisation may share the same exhausted allowance: [Groq rate limits](https://console.groq.com/docs/rate-limits).
+
 ## Classroom reliability (v3.2)
 
 The selected mode is repeated in the server-side prompt on every turn. Role-switching requests are handled outside the character conversation, and mismatched speakers cannot award progress. The entire classroom conversation is retained: Guided allows 4 replies, Standard 5, and Challenge 6, with the same 900-character response limit in the browser and Worker.

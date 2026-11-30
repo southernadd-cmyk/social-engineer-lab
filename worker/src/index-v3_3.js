@@ -1,5 +1,6 @@
 import { scenarios, difficulty as levels } from './scenarios-v3.js';
 import { normalise, identifyFlags, identifyBeats, affirmativeEvidence, supportedIds, requestsUnsafeAction, isRoleInstruction, clearSafeAction } from './assessment.js';
+import { createGroqClient } from './groq-client.js';
 
 const MAX_HISTORY = 13; // Opening + all six student/AI turns, including hard mode.
 const MAX_MESSAGE = 900;
@@ -165,26 +166,8 @@ Never concede merely because a threshold is reached: the student must also have 
 ${hintRule}`;
 }
 
-async function requestGroq(messages, env, responseFormat) {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({
-      model: env.GROQ_MODEL || 'openai/gpt-oss-20b',
-      messages,
-      temperature: 0.25,
-      max_completion_tokens: CHAT_MAX_TOKENS,
-      reasoning_effort: 'low',
-      include_reasoning: false,
-      response_format: responseFormat
-    })
-  });
-  const text = await response.text();
-  let data = null;
-  try { data = JSON.parse(text); } catch {}
-  return { response, data };
-}
+const groqClient = createGroqClient();
+const requestGroq = (messages, env, format) => groqClient(messages, env, format, CHAT_MAX_TOKENS);
 
 function roleFallback(mode) {
   return mode === 'defender'
@@ -193,7 +176,7 @@ function roleFallback(mode) {
 }
 
 async function groqTurn(messages, env, mode) {
-  if (!env?.GROQ_API_KEY) throw new Error('GROQ_API_KEY is not configured on the Worker.');
+  if (!env?.GROQ_API_KEY && !env?.GROQ_KEY_TWO) throw new Error('GROQ_API_KEY or GROQ_KEY_TWO must be configured on the Worker.');
   const expected = mode === 'defender' ? 'simulated_attacker' : 'simulated_employee';
   const schema = { ...chatSchema, properties: { ...chatSchema.properties, speaker: { type: 'string', enum: [expected] } } };
   let result = await requestGroq(messages, env, { type: 'json_schema', json_schema: { name: 'role_locked_turn', strict: true, schema } });
@@ -212,7 +195,7 @@ async function groqTurn(messages, env, mode) {
   }
 
   if (result.response.status === 429) throw new Error('PROVIDER_429');
-  if (result.response.status === 401 || result.response.status === 403) throw new Error(`PROVIDER_${result.response.status}`);
+  if ([401, 402, 403].includes(result.response.status)) throw new Error(`PROVIDER_${result.response.status}`);
   if (result.response.status >= 500) throw new Error(`PROVIDER_${result.response.status}`);
   throw new Error('PROVIDER_INVALID_RESPONSE');
 }
@@ -313,7 +296,8 @@ function friendlyError(err) {
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'The AI took too long. Your turn has not been used; please try again.';
   if (m.includes('GROQ_API_KEY')) return m;
   if (m === 'PROVIDER_429') return 'The AI classroom queue is busy. The app will retry automatically.';
-  if (m === 'PROVIDER_401' || m === 'PROVIDER_403') return 'The AI service could not authenticate. Check the Groq API key in Cloudflare.';
+  if (m === 'PROVIDER_401' || m === 'PROVIDER_403') return 'The configured AI keys could not authenticate. Check the Groq keys in Cloudflare.';
+  if (m === 'PROVIDER_402') return 'The AI account allowance is unavailable. Check the Groq account limits.';
   if (/^PROVIDER_5\d\d$/.test(m)) return 'The AI provider is temporarily unavailable. Try again in a moment.';
   return 'The simulation service hit an error. Try that message again.';
 }
@@ -330,7 +314,8 @@ export default {
       if (request.method === 'POST' && url.pathname === '/api/chat') return await handleChat(request, env, origin);
 
       if (request.method === 'GET' && url.pathname === '/health') {
-        return json({ ok: true, model: env.GROQ_MODEL || 'openai/gpt-oss-20b', groqConfigured: !!env.GROQ_API_KEY,
+        return json({ ok: true, model: env.GROQ_MODEL || 'openai/gpt-oss-20b', groqConfigured: !!(env.GROQ_API_KEY || env.GROQ_KEY_TWO),
+          backupConfigured: !!env.GROQ_KEY_TWO, keyFailover: true,
           workerVersion: 'v3.2.1-classroom-audit', scenarios: Object.keys(scenarios).length,
           chatMaxTokens: CHAT_MAX_TOKENS, historyMessages: MAX_HISTORY, roleLock: true,
           roleConfusionGuard: true, temperature: 0.25, opening: 'static', debrief: 'deterministic' }, 200, origin, env);

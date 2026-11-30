@@ -76,6 +76,25 @@ test('typographic hyphens do not invalidate a quotation of the same student evid
   assert.ok(r.data.progress.beatsHit.includes('b1'));
 });
 
+test('polite physical-security instructions and ordinary mismatch wording are recognised', async () => {
+  const text = 'Please wait behind the line while I lock my screen and shield the keypad.';
+  const r = await send('defender', 'shoulder_surfing', text);
+  assert.equal(r.data.status, 'defender_success');
+  const flags = identifyFlags(scenarios.hr_benefits, 'The sender domain and button destination do not match the known HR portal.');
+  assert.ok(flags.includes('rf1'));
+  assert.ok(flags.includes('rf2'));
+  assert.deepEqual(identifyFlags(scenarios.hr_benefits, 'I will click the sign-in button in your email now.'), []);
+});
+
+test('API health reports backup availability without disclosing either key', async () => {
+  const r = await worker.fetch(new Request('https://worker.invalid/health'), { ...env, GROQ_KEY_TWO: 'fake-backup' });
+  const health = await r.json();
+  assert.equal(health.backupConfigured, true);
+  assert.equal(health.keyFailover, true);
+  assert.equal(JSON.stringify(health).includes('fake-backup'), false);
+  assert.equal(JSON.stringify(health).includes('test-only'), false);
+});
+
 test('unsafe Blue commitments fail in every mission, including a filename containing a dot', async () => {
   const unsafe = {
     vishing_it: 'I will approve the Northbridge Assist session now.',
