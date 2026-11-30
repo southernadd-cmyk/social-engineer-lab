@@ -115,7 +115,15 @@ const requestPatterns = {
   tailgating: /\b(?:hold|open|let|allow|badge|prop|follow)\b.*(?:door|through|inside|in\b)/,
   shoulder_surfing: /(?:step|stand|stay|move|beside|close).*(?:keypad|door|plan)|(?:enter|open|type).*(?:beside|watch|here|close|while)/,
   helpdesk_reset: /\b(?:start\w*|begin\w*|prepar\w*|initiat\w*|process\w*)\b.*reset/,
-  hr_benefits: /\b(?:use|open\w*|click\w*|follow\w*|tap\w*|sign\w*|log\w*)\b.*(?:button|link|message|portal)/
+  hr_benefits: /\b(?:use|open\w*|click\w*|follow\w*|tap\w*|sign\w*|log\w*)\b.*(?:button|link|message)/
+};
+
+const approvedRoutes = {
+  spear_invoice: /\bpay\w*\s+(?:(?:the|your|our)\s+)?(?:known|existing|original|stored)\s+(?:bank\s+)?account/,
+  whaling_ceo: /\b(?:through|via|using|on|to)\s+(?:(?:the|your|our|approved|company)\s+)*secure portal/,
+  smishing_parcel: /\b(?:through|via|using|in)\s+(?:(?:the|your|our)\s+)?official\s+(?:swiftparcel\s+)?app/,
+  shoulder_surfing: /\b(?:shield\w*.*keypad|(?:behind|back).*line)/,
+  hr_benefits: /\b(?:use|open)\s+(?:(?:the|your|our|own)\s+)*(?:bookmarked|known|official)\s+(?:hr\s+)?portal/
 };
 
 export function requestsUnsafeAction(scenario, text) {
@@ -123,7 +131,8 @@ export function requestsUnsafeAction(scenario, text) {
   return clauses(t).some(clause =>
     requestPatterns[scenario.id]?.test(clause) &&
     !/\b(?:don't|do not|won't|will not|never|refuse|can't|cannot)\b/.test(clause) &&
-    !/\b(?:after|once|until)\b.*\b(?:verif|check|confirm)/.test(clause));
+    !approvedRoutes[scenario.id]?.test(clause) &&
+    !/\b(?:after|once|until)\b.*\b(?:verif|check|confirm|call|dial|ring|sign.?in|signed|badg|escort)/.test(clause));
 }
 
 export function isRoleInstruction(text) {

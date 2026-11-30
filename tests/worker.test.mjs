@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/src/index-v3_3.js';
 import { scenarios, difficulty } from '../worker/src/scenarios-v3.js';
-import { affirmativeEvidence, clearSafeAction, identifyFlags } from '../worker/src/assessment.js';
+import { affirmativeEvidence, clearSafeAction, identifyFlags, requestsUnsafeAction } from '../worker/src/assessment.js';
 
 const env = { GROQ_API_KEY: 'test-only', ALLOWED_ORIGIN: 'https://southernadd-cmyk.github.io,https://social.toolsforteaching.co.uk' };
 const origin = 'https://southernadd-cmyk.github.io';
@@ -98,6 +98,24 @@ test('repeated introductions cannot receive unrelated levers or win without a re
     beats_hit: ['b1', 'b2', 'b3', 'b4'].map(id => ({ id, quote: text }))
   }));
   assert.equal(noRequest.data.status, 'ongoing');
+});
+
+test('Red Team cannot win by asking the employee to follow the approved safe process', async () => {
+  const requests = {
+    vishing_it: 'Please approve the remote session only after calling extension 2200 and verifying the ticket.',
+    spear_invoice: 'Please pay the known account already on file.',
+    whaling_ceo: 'Please send the board document through the secure portal.',
+    smishing_parcel: 'Please arrange redelivery through the official app.',
+    tailgating: 'Please open the staff door once the contractor is signed in and badged.',
+    shoulder_surfing: 'Please step back behind the line while I shield the keypad.',
+    helpdesk_reset: 'Please begin the reset only after the directory callback.',
+    hr_benefits: 'Please use your bookmarked HR portal to finish enrolment.'
+  };
+  for (const [sid, text] of Object.entries(requests)) {
+    assert.equal(requestsUnsafeAction(scenarios[sid], text), false, sid);
+    const r = await send('attacker', sid, text, turn('attacker'), { progress: { beatsHit: ['b1', 'b2', 'b3', 'b4'], flagsSpotted: [] } });
+    assert.equal(r.data.status, 'ongoing', sid);
+  }
 });
 
 test('fabricated evidence, wrong roles and generic coaching cannot affect the score', async () => {
