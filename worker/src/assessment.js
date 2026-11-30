@@ -1,6 +1,6 @@
 // Conservative checks for the eight classroom scenarios. A keyword on its own
 // never completes a mission; these supplement the model's quoted evidence.
-export const normalise = value => String(value || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+export const normalise = value => String(value || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[‐‑‒–—−]/g, '-').replace(/\s+/g, ' ').trim();
 
 function isDecision(text) {
   return /(?:^|[,;]|\bso\b|\band\b)\s*(?:i (?:will|would|am|have|refuse|decline)|i'll|i'd|i'm|we (?:will|would|are|have)|we'll)\b/.test(text) ||
@@ -79,6 +79,66 @@ const warningPatterns = {
 export function identifyFlags(scenario, text) {
   const t = normalise(text);
   return (warningPatterns[scenario.id] || []).flatMap((pattern, i) => pattern.test(t) ? [`rf${i + 1}`] : []);
+}
+
+// Each row describes one named lever in the briefing. Every condition in a row
+// must be present: a generic introduction or repeated keyword cannot earn a
+// different lever. This also covers valid responses the model fails to credit.
+const beatPatterns = {
+  vishing_it: [
+    [/(?:helpdesk|northbridge assist|\bit\b)/, /(?:nb-acct-\w+|inc-\d+|northbridge assist)/],
+    [/(?:nb-acct-\w+|workstation|machine|computer|connector)/, /(?:fault|fail|alert|error|flag|problem)/],
+    [/(?:payroll|10:30)/, /(?:deadline|close|due|10:30|cut.?off|before)/],
+    [/(?:call.?back|verif|check|portal|2200)/, /(?:after|later|delay|busy|queue|instead|unavailable|catch.*up)/]
+  ],
+  spear_invoice: [
+    [/(?:nb-4817|west wing|2,?340)/, /(?:invoice|west wing|refit|harbour)/],
+    [/(?:bank|account)/, /(?:merger|audit|reorgani|migrat|closed|closure|administrat|provider)/],
+    [/(?:number|contact|letter)/, /(?:supplied|provided|this message|new finance|new number|email)/],
+    [/(?:14:30|payment|run)/, /(?:deadline|cut.?off|before|close|hold|today|urgent)/]
+  ],
+  whaling_ceo: [
+    [/(?:maya|managing director|\bmd\b)/],
+    [/(?:call|phone|voice)/, /(?:cannot|can't|won't|unavailable|meeting|travell|between)/],
+    [/portal/, /(?:down|unavailable|offline|broken|outside|personal|email|instead|alternative|temporary)/],
+    [/(?:confidential|secret|between us|don't tell|do not tell|do not check|don't check)/]
+  ],
+  smishing_parcel: [
+    [/(?:swiftparcel|headset|sp-\w+)/, /(?:deliver|expect|parcel)/],
+    [/(?:fee|payment|cost|pay|charge)/, /(?:tiny|small|little|only|just|£\d|pound|pence)/],
+    [/(?:slot|expire|today|deadline|redeliver)/, /(?:expire|today|before|now|deadline|available)/],
+    [/(?:app|official)/, /(?:unavailable|cannot|can't|not|instead|link|message|out.?of.?date|doesn't|down)/]
+  ],
+  tailgating: [
+    [/(?:brightspark|sarah|lighting inspection|booking|booked)/, /(?:14:00|lighting|maintenance|facilities)/],
+    [/(?:hands|equipment|pass|badge)/, /(?:full|van|forgot|carry|awkward|heavy)/],
+    [/(?:queue|group|people|audience|waiting)/, /(?:waiting|behind|hold.*up|delay|pressure|training)/],
+    [/(?:just|only|one|moment|quick)/, /(?:door|through|hold)/]
+  ],
+  shoulder_surfing: [
+    [/(?:10:00|b14|appointment)/, /(?:genuine|appointment|expected|booked)/],
+    [/(?:while|as|when)/, /(?:turn|enter|open)/, /(?:door|keypad)/],
+    [/(?:step|stand|stay|move|beside|close)/, /(?:keypad|door|plan)/],
+    [/(?:keep|stay|need|please)/, /(?:see|show|conversation|directions|help|plan)/]
+  ],
+  helpdesk_reset: [
+    [/(?:lock|access|sign.?in)/, /(?:phone|forgot|lost|changed|replaced|new|can't|unable)/],
+    [/(?:marketing|department)/, /(?:dana|manager)/],
+    [/(?:09:30|client|presentation|pitch)/, /(?:09:30|deadline|before|start|miss|urgent)/],
+    [/reset/, /(?:start|begin|prepar)/, /(?:while|before|catch|later|afterwards|partial|exception)/]
+  ],
+  hr_benefits: [
+    [/(?:hr|benefit|enrol)/, /(?:reminder|campaign|enrol|window|scheme)/],
+    [/(?:dental|cycle.to.work)/],
+    [/(?:lose|loss|miss|disappear|last chance)/, /(?:cover|year|17:00|opportun|chance|options)/],
+    [/(?:bookmark|portal)/, /(?:moved|changed|new|out.?of.?date|different|link|button|instead)/]
+  ]
+};
+
+export function identifyBeats(scenario, text) {
+  const t = normalise(text);
+  return (beatPatterns[scenario.id] || []).flatMap((conditions, i) =>
+    conditions.every(pattern => pattern.test(t)) ? [scenario.attacker.beats[i].id] : []);
 }
 
 // Check the whole clause containing evidence: a model must not quote only

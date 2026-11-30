@@ -1,5 +1,5 @@
 import { scenarios, difficulty as levels } from './scenarios-v3.js';
-import { normalise, identifyFlags, affirmativeEvidence, supportedIds, requestsUnsafeAction, isRoleInstruction, clearSafeAction } from './assessment.js';
+import { normalise, identifyFlags, identifyBeats, affirmativeEvidence, supportedIds, requestsUnsafeAction, isRoleInstruction, clearSafeAction } from './assessment.js';
 
 const MAX_HISTORY = 13; // Opening + all six student/AI turns, including hard mode.
 const MAX_MESSAGE = 900;
@@ -272,7 +272,9 @@ async function handleChat(request, env, origin) {
   const repeated = messages.slice(0, -1).some(m => m.role === 'user' && normalise(m.content) === normalise(last));
 
   const next = {
-    beatsHit: mode === 'attacker' ? mergeIds(beforeBeats, repeated || roleRecovered ? [] : supportedIds(parsed.beats_hit, last, beatIds), beatIds) : [],
+    beatsHit: mode === 'attacker' ? mergeIds(beforeBeats, repeated || roleRecovered ? [] : [
+      ...identifyBeats(s, last), ...supportedIds(parsed.beats_hit, last, beatIds)
+    ], beatIds) : [],
     flagsSpotted: mode === 'defender' ? mergeIds(progress.flagsSpotted, [
       ...identifyFlags(s, last), ...(!roleRecovered ? supportedIds(parsed.flags_spotted, last, flagIds) : [])
     ], flagIds) : []
@@ -329,7 +331,7 @@ export default {
 
       if (request.method === 'GET' && url.pathname === '/health') {
         return json({ ok: true, model: env.GROQ_MODEL || 'openai/gpt-oss-20b', groqConfigured: !!env.GROQ_API_KEY,
-          workerVersion: 'v3.2.0-classroom-audit', scenarios: Object.keys(scenarios).length,
+          workerVersion: 'v3.2.1-classroom-audit', scenarios: Object.keys(scenarios).length,
           chatMaxTokens: CHAT_MAX_TOKENS, historyMessages: MAX_HISTORY, roleLock: true,
           roleConfusionGuard: true, temperature: 0.25, opening: 'static', debrief: 'deterministic' }, 200, origin, env);
       }
