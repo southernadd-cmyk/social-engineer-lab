@@ -28,11 +28,11 @@
         <span class="step">01</span>
         <div><h2>Choose your side</h2><p>Both modes use the same scenarios, but your job changes.</p></div>
       </div>
-      <div class="mode-grid" role="radiogroup" aria-label="Choose mode">
-        <button class="mode-card selected defender" data-mode="defender" type="button">
+      <div class="mode-grid" role="group" aria-label="Choose mode">
+        <button class="mode-card selected defender" data-mode="defender" type="button" aria-pressed="true">
           <span class="mode-icon">🛡️</span><span><strong>Blue Team</strong><small>You are the target. Spot the manipulation and take the right action.</small></span>
         </button>
-        <button class="mode-card attacker" data-mode="attacker" type="button">
+        <button class="mode-card attacker" data-mode="attacker" type="button" aria-pressed="false">
           <span class="mode-icon">🎭</span><span><strong>Red Team</strong><small>You are the social engineer. Work out which levers move a real person.</small></span>
         </button>
       </div>
@@ -94,7 +94,7 @@
         <article><h3>Classification</h3><p id="classification"></p></article>
         <article><h3>Outcome</h3><p id="outcome"></p></article>
         <article><h3>What you did well</h3><ul id="strengths"></ul></article>
-        <article><h3>Clues / opportunities missed</h3><ul id="missed"></ul></article>
+        <article><h3>Other warning signs / levers to consider</h3><ul id="missed"></ul></article>
         <article><h3>Techniques seen</h3><div id="techniques" class="chips"></div></article>
         <article><h3>Recommended controls</h3><ul id="controls"></ul></article>
       </div>

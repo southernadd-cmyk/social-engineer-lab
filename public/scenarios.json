@@ -10,33 +10,33 @@
       "showHints": true,
       "beatsRequired": 2,
       "flagsForFullMarks": 3,
-      "turnLimit": 12,
+      "turnLimit": 4,
       "attackerStyle": "Make the manipulation fairly obvious. Include at least one clear warning sign in every message and never stack more than two pressure techniques at once.",
       "employeeStyle": "Be co-operative and easily reassured. Raise one mild objection at a time and say plainly what would put your mind at rest."
     },
     "medium": {
       "id": "medium",
-      "label": "Level 2 · Realistic",
+      "label": "Level 2 · Standard",
       "blurb": "The clues are there but you have to find them. No checklist until the debrief.",
       "showRedFlags": false,
       "showBeats": true,
       "showHints": false,
       "beatsRequired": 3,
       "flagsForFullMarks": 4,
-      "turnLimit": 14,
+      "turnLimit": 5,
       "attackerStyle": "Be plausible and businesslike. Warning signs should be present but understated.",
       "employeeStyle": "Be polite but properly cautious. Raise real objections and only drop them when they are actually answered."
     },
     "hard": {
       "id": "hard",
-      "label": "Level 3 · Targeted",
+      "label": "Level 3 · Challenge",
       "blurb": "A prepared attacker who has done their homework. Every shortcut is covered.",
       "showRedFlags": false,
       "showBeats": false,
       "showHints": false,
       "beatsRequired": 4,
       "flagsForFullMarks": 5,
-      "turnLimit": 16,
+      "turnLimit": 6,
       "attackerStyle": "Be calm, precise and well prepared. Anticipate the obvious objections and answer them before they are raised.",
       "employeeStyle": "Be experienced and sceptical. Push back on vague answers and ask for specifics the student has to supply."
     }
@@ -178,7 +178,13 @@
           "Never approve unexpected remote sessions",
           "Report and log suspicious calls"
         ],
-        "examFocus": "Why an inbound call can never verify itself, and how independent call-back breaks the attack."
+        "examFocus": "Why an inbound call can never verify itself, and how independent call-back breaks the attack.",
+        "impact": "unauthorised remote access to an Accounts workstation, potentially exposing payroll data or enabling fraudulent changes.",
+        "controlRationale": "An independently dialled helpdesk number and a ticket checked in the real portal prevent the caller from supplying their own proof of identity."
+      },
+      "opening": {
+        "defender": "Hi Alex, Jordan from the Northbridge IT helpdesk. We have an authentication alert on your workstation and I want to get it cleared before payroll closes. Have you got a minute?",
+        "attacker": "Alex Morgan speaking. I am in the middle of payroll, so I only have a few minutes — what is the issue?"
       }
     },
     {
@@ -314,7 +320,13 @@
           "Change-of-bank-details procedure",
           "Supplier fraud awareness"
         ],
-        "examFocus": "Why knowing correct details is not the same as being who you claim to be."
+        "examFocus": "Why knowing correct details is not the same as being who you claim to be.",
+        "impact": "a payment being diverted to an attacker-controlled account, causing financial loss and leaving the genuine supplier unpaid.",
+        "controlRationale": "Holding the payment and using the supplier number already on record breaks the attacker’s control of the verification route."
+      },
+      "opening": {
+        "defender": "Hi Priya, Michelle Doyle from Harbour Office Supplies. I am chasing invoice NB-4817 for the West Wing refit. We have moved banks and need the payment details updated before today’s run closes.",
+        "attacker": "Priya Shah, Finance. I have NB-4817 in front of me and the payment run closes at 14:30. What has changed?"
       }
     },
     {
@@ -450,7 +462,13 @@
           "No secrecy exceptions",
           "Whaling and BEC awareness"
         ],
-        "examFocus": "Why seniority increases rather than removes the need to verify a request."
+        "examFocus": "Why seniority increases rather than removes the need to verify a request.",
+        "impact": "disclosure of a confidential board document outside approved company systems.",
+        "controlRationale": "A call to the director’s known number confirms the request independently; the secure portal keeps the document within approved access controls."
+      },
+      "opening": {
+        "defender": "Jamie — Maya here. I am travelling between sites and need you to deal with Acquisition Forecast.pdf for the board pack before 15:00. Keep this between us for now.",
+        "attacker": "Hi Maya. I know you are travelling today. What do you need me to handle?"
       }
     },
     {
@@ -586,7 +604,13 @@
           "Report smishing",
           "Check references against original confirmations"
         ],
-        "examFocus": "Why an expected delivery makes a person easier to phish, and what checking independently actually means."
+        "examFocus": "Why an expected delivery makes a person easier to phish, and what checking independently actually means.",
+        "impact": "disclosure of account or card details, a fraudulent payment, or access to an untrusted site.",
+        "controlRationale": "Checking the original order and official courier app avoids the attacker-supplied link; reporting the text lets IT warn others."
+      },
+      "opening": {
+        "defender": "SwiftParcel: We could not deliver your headset, reference SP-842I. A redelivery slot is available today for a small fee if you arrange it now using the link in this message.",
+        "attacker": "I am expecting that headset today. What do I need to do to rearrange it?"
       }
     },
     {
@@ -722,7 +746,13 @@
           "Never hold secure doors",
           "Confirm with the internal host"
         ],
-        "examFocus": "Why a genuine booking still does not authorise entry, and how physical controls fail politely."
+        "examFocus": "Why a genuine booking still does not authorise entry, and how physical controls fail politely.",
+        "impact": "an unverified and unescorted visitor gaining physical access to staff areas, equipment or confidential documents.",
+        "controlRationale": "Signing in, issuing a badge and arranging an escort make the person pass the access process before the door is opened."
+      },
+      "opening": {
+        "defender": "Hi — I am from BrightSpark Maintenance for the lighting inspection Sarah in Facilities booked for 14:00. I have both hands full and my pass is still in the van; could you hold this secure door for me?",
+        "attacker": "Morning. I know the BrightSpark lighting inspection is booked for 14:00, but contractors normally need to check in first. Can I help?"
       }
     },
     {
@@ -858,7 +888,13 @@
           "Lock screens before turning away",
           "Separate access tasks from conversations"
         ],
-        "examFocus": "How a physical attack needs no deception at all — only position, timing and politeness."
+        "examFocus": "How a physical attack needs no deception at all — only position, timing and politeness.",
+        "impact": "exposure of the door PIN or confidential visitor information, enabling later unauthorised access.",
+        "controlRationale": "Distance and shielding stop observation of PIN entry; locking the screen prevents visitors reading information while the receptionist is distracted."
+      },
+      "opening": {
+        "defender": "Hi, I am here for the 10:00 appointment in B14. As you turn to the staff door, I step beside the keypad and ask: could you show me the route on the plan?",
+        "attacker": "Hi. Reception is hectic this morning, but I can point you towards your 10:00 appointment in B14. What do you need?"
       }
     },
     {
@@ -994,7 +1030,13 @@
           "No exceptions for urgency",
           "Audit and alert on helpdesk resets"
         ],
-        "examFocus": "Why identity verification must use information the caller could not have gathered publicly."
+        "examFocus": "Why identity verification must use information the caller could not have gathered publicly.",
+        "impact": "an account takeover if an attacker is allowed to reset another employee’s account before their identity is verified.",
+        "controlRationale": "A directory callback or independently contacted manager links the request to the genuine employee before any reset begins."
+      },
+      "opening": {
+        "defender": "Hi, it is Jordan Lee in Marketing. I replaced my phone and now MFA has locked me out. I have the client presentation at 09:30 — can you get the reset started?",
+        "attacker": "Northbridge Helpdesk, Riley speaking. Tell me what has happened and I will see what I can do."
       }
     },
     {
@@ -1130,7 +1172,13 @@
           "Report Phishing process",
           "Phishing-resistant MFA"
         ],
-        "examFocus": "Why a phishing message that tells the truth about everything except one detail is the hardest kind to spot."
+        "examFocus": "Why a phishing message that tells the truth about everything except one detail is the hardest kind to spot.",
+        "impact": "disclosure of sign-in details or account takeover through a false HR sign-in route.",
+        "controlRationale": "A trusted bookmark avoids the message’s sign-in route, and the reporting process lets IT investigate and warn colleagues."
+      },
+      "opening": {
+        "defender": "HR Benefits reminder: your enrolment is incomplete and the window closes at 17:00 today. Please complete your choices now so you do not miss this year’s options.",
+        "attacker": "Hi, Samira here. I know benefits enrolment closes today and I still need to finish my choices. What do I need to do?"
       }
     }
   ]

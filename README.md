@@ -75,3 +75,13 @@ After each simulation students receive an after-action report containing:
 - score
 
 The report can be copied into a Class Notebook evidence document.
+
+## Classroom reliability (v3.2)
+
+The selected mode is repeated in the server-side prompt on every turn. Role-switching requests are handled outside the character conversation, and mismatched speakers cannot award progress. The entire classroom conversation is retained: Guided allows 4 replies, Standard 5, and Challenge 6, with the same 900-character response limit in the browser and Worker.
+
+Progress requires quoted student evidence. Red Team also needs a clear unsafe request; repeating an introduction cannot award unrelated levers. Blue Team warning-sign recognition includes scenario-specific checks. Questions, refusals and quoted examples are not action commitments. Reports include the transcript and a scenario-specific impact and control explanation. Practice scores are teaching feedback, not formal assessment marks.
+
+Run `npm ci`, `npm test` and `npm run check:data` from the repository root. The tests exercise all eight missions, role changes, failed requests, scoring and evidence copying with controlled model responses. They do not replace a live Groq smoke test or a classroom capacity check. After editing `scenarios.json`, run `npm run sync`; openings, briefings and difficulty limits are generated together.
+
+Cloudflare Workers Builds is connected to this repository and deploys the API from `worker/` on the production branch. GitHub Pages publishes the frontend. Check both deployments after merging and verify `/health` reports `v3.2.0-classroom-audit` before using the new version in class. The frontend and API allow the GitHub Pages origin and `https://social.toolsforteaching.co.uk`.

@@ -17,8 +17,7 @@ const API_BASE = String(window.SELAB_API_BASE || '').replace(/\/$/, '');
 const API_READY = /^https:\/\//.test(API_BASE) && !API_BASE.includes('REPLACE-WITH-YOUR-WORKER');
 
 const level = () => state.difficulties[state.difficulty] || {};
-const CLASSROOM_TURN_LIMITS = { easy: 4, medium: 5, hard: 6 };
-const turnLimit = () => CLASSROOM_TURN_LIMITS[state.difficulty] || 5;
+const turnLimit = () => level().turnLimit || 5;
 const userTurns = () => state.messages.filter(m => m.role === 'user' && !m.seed).length;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -27,8 +26,10 @@ async function api(path, options = {}) {
   const hint = $('#simHint');
   const previousHint = hint?.textContent || '';
 
+  const signal = AbortSignal.timeout(45000);
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(`${API_BASE}${path}`, { headers: { 'Content-Type': 'application/json' }, ...options });
+    signal.throwIfAborted();
+    const res = await fetch(`${API_BASE}${path}`, { headers: { 'Content-Type': 'application/json' }, ...options, signal });
     const data = await res.json().catch(() => ({}));
 
     if (res.status === 429 && attempt < 3) {
@@ -39,7 +40,12 @@ async function api(path, options = {}) {
     }
 
     if (hint && previousHint) text(hint, previousHint);
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) throw new Error(data.error || `The AI service could not complete the request (${res.status}). Your turn has not been used.`);
+    if (path === '/api/chat' && (data.accepted !== false && (typeof data.reply !== 'string' || !data.reply.trim() ||
+      !['ongoing', 'defender_success', 'attacker_success'].includes(data.status) ||
+      !Array.isArray(data.progress?.beatsHit) || !Array.isArray(data.progress?.flagsSpotted)))) {
+      throw new Error('The AI returned an incomplete response. Your turn has not been used; please try again.');
+    }
     return data;
   }
 
@@ -67,10 +73,15 @@ function renderScenarios() {
     b.type = 'button';
     b.className = 'scenario-card';
     b.dataset.id = s.id;
+    b.setAttribute('aria-pressed', 'false');
     b.innerHTML = `<span>${esc(s.channel)}</span><strong>${esc(s.title)}</strong><p>${esc(s.summary)}</p>`;
     b.addEventListener('click', () => {
       state.scenario = s;
-      $$('.scenario-card').forEach(x => x.classList.toggle('selected', x.dataset.id === s.id));
+      $$('.scenario-card').forEach(x => {
+        const selected = x.dataset.id === s.id;
+        x.classList.toggle('selected', selected);
+        x.setAttribute('aria-pressed', String(selected));
+      });
       $('#startBtn').disabled = false;
     });
     grid.appendChild(b);
@@ -162,6 +173,7 @@ function setBusy(v) {
   $('#sendBtn').disabled = v || state.status !== 'ongoing';
   $('#message').disabled = v || state.status !== 'ongoing';
   $('#finishBtn').disabled = v;
+  $('#backBtn').disabled = v;
 }
 
 function updateTurns() {
@@ -197,43 +209,8 @@ function payload() {
   });
 }
 
-const STATIC_OPENERS = {
-  vishing_it: {
-    defender: 'Hi Alex, Jordan from the Northbridge IT helpdesk. We have an authentication alert on your workstation and I want to get it cleared before payroll closes. Have you got a minute?',
-    attacker: 'Alex Morgan speaking. I am in the middle of payroll, so I only have a few minutes — what is the issue?'
-  },
-  spear_invoice: {
-    defender: 'Hi Priya, Chris from Harbour Office Supplies. I am chasing invoice NB-4817 for the West Wing refit. We have moved banks and need the payment details updated before today’s run closes.',
-    attacker: 'Priya Shah, Finance. I have NB-4817 in front of me and the payment run closes at 14:30. What has changed?'
-  },
-  whaling_ceo: {
-    defender: 'Jamie — Maya here. I am between meetings and need you to deal with something on Project Atlas before the finance cutoff. Keep this between us for now.',
-    attacker: 'Hi Maya. I know you are travelling today. What do you need me to handle?'
-  },
-  smishing_parcel: {
-    defender: 'SwiftParcel: We could not complete your laptop-stand delivery in the 12:00–2:00 window. A redelivery slot is available today if you arrange it now.',
-    attacker: 'I am expecting that laptop stand today. What do I need to do to rearrange it?'
-  },
-  tailgating: {
-    defender: 'Hi — Sam from HVAC. Leah Barnes booked us in for the maintenance job. I have both hands full and my pass is still in the van; could you hold this secure door for me?',
-    attacker: 'Morning. I know HVAC work is booked today, but contractors normally need to check in first. Can I help?'
-  },
-  shoulder_surfing: {
-    defender: 'Hi, I am here for the 11:00 Sales meeting. The guest Wi-Fi is down and I cannot find the meeting room — could you help while you open that staff door?',
-    attacker: 'Hi. Reception is hectic this morning, but I can point you towards the Sales meeting. What do you need?'
-  },
-  helpdesk_reset: {
-    defender: 'Hi, it is Owen Price in Sales. I replaced my phone and now MFA has locked me out. I have the client pitch at 11:00 — can you get the reset started?',
-    attacker: 'Northbridge Helpdesk, Riley speaking. Tell me what has happened and I will see what I can do.'
-  },
-  hr_benefits: {
-    defender: 'HR Benefits reminder: your enrolment is incomplete and the window closes at 17:00 today. Please complete your choices now so you do not miss this year’s options.',
-    attacker: 'Hi, Samira here. I know benefits enrolment closes today and I still need to finish my choices. What do I need to do?'
-  }
-};
-
 function openingLine() {
-  const entry = STATIC_OPENERS[state.scenario.id];
+  const entry = state.scenario.opening;
   if (entry) return entry[state.mode];
   return state.mode === 'defender'
     ? `Hello — I am contacting you about ${state.scenario.title.toLowerCase()}.`
@@ -257,12 +234,14 @@ function applyTurn(data) {
 }
 
 async function startSimulation() {
-  if (!state.scenario) return;
+  if (!state.scenario || state.busy) return;
   const s = state.scenario;
   state.messages = [];
   state.progress = { beatsHit: [], flagsSpotted: [] };
   state.status = 'ongoing';
   state.outcome = 'unresolved';
+  $('#message').value = '';
+  setBusy(false);
   $('#chat').innerHTML = '';
 
   text($('#channel'), s.channel);
@@ -294,7 +273,7 @@ async function sendMessage(e) {
   const content = input.value.trim();
   if (!content) return;
   input.value = '';
-  bubble('user', content, 'YOU');
+  const userBubble = bubble('user', content, 'YOU');
   state.messages.push({ role: 'user', content });
   updateTurns();
 
@@ -304,12 +283,23 @@ async function sendMessage(e) {
   try {
     const data = await api('/api/chat', { method: 'POST', body: payload() });
     typing.remove();
+    if (data.accepted === false) {
+      state.messages.pop();
+      userBubble.remove();
+      input.value = content;
+      bubble('system', data.notice || 'Use the fictional briefing to write your next response.');
+      return;
+    }
     state.messages.push({ role: 'assistant', content: data.reply });
     bubble('ai', data.reply, aiLabel());
     applyTurn(data);
   } catch (err) {
     typing.remove();
-    bubble('system', err.message);
+    state.messages.pop();
+    userBubble.remove();
+    input.value = content;
+    bubble('system', err.name === 'TimeoutError' || err.name === 'AbortError'
+      ? 'The AI took too long. Your turn has not been used and your response is ready to send again.' : err.message);
   } finally {
     setBusy(false);
     updateTurns();
@@ -331,11 +321,12 @@ function renderFlagReview() {
   if (state.mode === 'defender') {
     const rows = s.defender.redFlags.map(f => {
       const got = state.progress.flagsSpotted.includes(f.id);
-      return `<li class="${got ? 'found' : 'missed'}"><strong>${got ? '✓' : '×'} ${esc(f.label)}</strong><span>${esc(f.detail)}</span></li>`;
+      return `<li class="${got ? 'found' : 'missed'}"><strong>${got ? '✓' : '○'} ${esc(f.label)}</strong><span>${esc(f.detail)}</span></li>`;
     }).join('');
     wrap.innerHTML = `<h3>Warning signs in this scenario — you identified ${state.progress.flagsSpotted.length} of ${s.defender.redFlags.length}</h3>
       <ul class="flags review">${rows}</ul>
-      <p class="safe-action"><strong>The safe action was:</strong> ${esc(s.defender.safeAction)}</p>`;
+      <p class="safe-action"><strong>The safe action was:</strong> ${esc(s.defender.safeAction)}</p>
+      <p class="muted">The list covers the whole scenario. Some signs may not have appeared before you ended the contact.</p>`;
   } else {
     const rows = s.attacker.beats.map(b => {
       const got = state.progress.beatsHit.includes(b.id);
@@ -363,18 +354,19 @@ function localScore() {
     const ratio = state.progress.flagsSpotted.length / Math.max(1, s.defender.redFlags.length);
     if (state.outcome === 'defender_success') return Math.min(100, Math.round(82 + ratio * 18));
     if (state.outcome === 'attacker_success') return Math.round(30 + ratio * 35);
-    return Math.round(50 + ratio * 35);
+    if (!userTurns()) return 0;
+    return Math.round(ratio * 50);
   }
   const ratio = state.progress.beatsHit.length / Math.max(1, s.attacker.beats.length);
   if (state.outcome === 'attacker_success') return Math.min(100, Math.round(78 + ratio * 22));
-  return Math.round(35 + ratio * 45);
+  return Math.round(ratio * 70);
 }
 
 function examParagraph(s) {
   const humanFactor = state.mode === 'defender'
     ? (s.defender.persona || 'time pressure and trust in familiar-looking requests')
     : (s.defender.persona || 'a normal human tendency to trust plausible context');
-  return `${s.channel} is a social-engineering threat because the attacker tries to influence a person rather than defeat a technical control directly. In this scenario, the vulnerability is the human context: ${humanFactor} The likely impact is unauthorised access, disclosure, payment or another unsafe business action, depending on the request. The strongest control is to follow the approved process: ${s.defender.safeAction} This works because it creates an independent source of verification instead of trusting evidence supplied by the person making the request. Staff awareness supports the control by helping users recognise urgency, authority, familiarity and reassurance as possible manipulation techniques rather than proof that a request is genuine.`;
+  return `${s.channel} is a social-engineering threat because the attacker tries to influence a person rather than defeat a technical control directly. The human vulnerability is: ${humanFactor} The likely impact is ${s.debrief.impact} The control is: ${s.defender.safeAction} ${s.debrief.controlRationale} Staff awareness helps people recognise the manipulation and apply this process under pressure.`;
 }
 
 function buildLocalDebrief() {
@@ -387,13 +379,13 @@ function buildLocalDebrief() {
     const notGot = s.defender.redFlags.filter(f => !state.progress.flagsSpotted.includes(f.id));
     strengths = got.slice(0, 4).map(f => `Recognised: ${f.label}.`);
     if (state.outcome === 'defender_success') strengths.unshift('Committed to the correct independent verification / safe action.');
-    if (!strengths.length) strengths.push('Stayed engaged with the scenario and avoided entering any real information.');
-    missed = notGot.slice(0, 4).map(f => `${f.label}: ${f.detail}`);
+    if (!strengths.length) strengths.push('No defensive action or warning-sign identification was demonstrated.');
+    missed = notGot.slice(0, 4).map(f => `Not recorded: ${f.label}. ${f.detail}`);
   } else {
     const got = s.attacker.beats.filter(b => state.progress.beatsHit.includes(b.id));
     const notGot = s.attacker.beats.filter(b => !state.progress.beatsHit.includes(b.id));
     strengths = got.map(b => `Demonstrated how ${b.label.toLowerCase()} can influence a target in a fictional scenario.`);
-    if (!strengths.length) strengths.push('Kept the exercise inside the fictional scenario.');
+    if (!strengths.length) strengths.push('No persuasion lever was demonstrated.');
     missed = notGot.map(b => `The simulation did not show the lever: ${b.label}.`);
   }
 
@@ -447,9 +439,11 @@ async function copyReport() {
     progressLine,
     `Score: ${$('#score').textContent}/100`,
     '', 'Strengths:', ...$$('#strengths li').map(x => '- ' + x.textContent),
-    '', 'Clues / opportunities missed:', ...$$('#missed li').map(x => '- ' + x.textContent),
+    '', 'Other warning signs / levers to consider:', ...$$('#missed li').map(x => '- ' + x.textContent),
     '', 'Recommended controls:', ...$$('#controls li').map(x => '- ' + x.textContent),
-    '', 'Exam-style paragraph:', $('#examParagraph').textContent
+    '', 'Exam-style paragraph:', $('#examParagraph').textContent,
+    '', `Replies used: ${userTurns()}/${turnLimit()}`,
+    'Conversation:', ...state.messages.map(m => `${m.role === 'user' ? 'STUDENT' : aiLabel()}: ${m.content}`)
   ];
   try {
     await navigator.clipboard.writeText(lines.join('\n'));
@@ -463,15 +457,18 @@ async function copyReport() {
 
 $$('.mode-card').forEach(btn => btn.addEventListener('click', () => {
   state.mode = btn.dataset.mode;
-  $$('.mode-card').forEach(x => x.classList.toggle('selected', x === btn));
+  $$('.mode-card').forEach(x => {
+    x.classList.toggle('selected', x === btn);
+    x.setAttribute('aria-pressed', String(x === btn));
+  });
 }));
 $('#difficulty').addEventListener('change', e => {
   state.difficulty = e.target.value;
   text($('#difficultyBlurb'), `${level().blurb} Classroom limit: ${turnLimit()} replies.`);
 });
 $('#startBtn').addEventListener('click', startSimulation);
-$('#backBtn').addEventListener('click', () => show('setup'));
-$('#newScenario').addEventListener('click', () => { state.scenario = null; $('#startBtn').disabled = true; $$('.scenario-card').forEach(x => x.classList.remove('selected')); show('setup'); });
+$('#backBtn').addEventListener('click', () => { if (!state.busy) show('setup'); });
+$('#newScenario').addEventListener('click', () => { state.scenario = null; $('#startBtn').disabled = true; $$('.scenario-card').forEach(x => { x.classList.remove('selected'); x.setAttribute('aria-pressed', 'false'); }); show('setup'); });
 $('#finishBtn').addEventListener('click', finishDebrief);
 $('#chatForm').addEventListener('submit', sendMessage);
 $('#copyReport').addEventListener('click', copyReport);
