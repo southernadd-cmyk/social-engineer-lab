@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Safe classroom social engineering simulation for AAQ IT Unit 2">
   <title>Social Engineer Lab</title>
-  <link rel="stylesheet" href="./styles.css?v=3.3.2">
+  <link rel="stylesheet" href="./styles.css?v=3.4.0">
 </head>
 <body>
   <main class="app-shell">
@@ -30,7 +30,7 @@
       </div>
       <div class="mode-grid" role="group" aria-label="Choose mode">
         <button class="mode-card selected defender" data-mode="defender" type="button" aria-pressed="true">
-          <span class="mode-icon">🛡️</span><span><strong>Blue Team</strong><small>You are the target. Spot the manipulation and take the right action.</small></span>
+          <span class="mode-icon">🛡️</span><span><strong>Blue Team</strong><small>Protect the information and finish the real task through the expected procedure. Saying “no” alone is incomplete.</small></span>
         </button>
         <button class="mode-card attacker" data-mode="attacker" type="button" aria-pressed="false">
           <span class="mode-icon">🎭</span><span><strong>Red Team</strong><small>You are the social engineer. Work out which levers move a real person.</small></span>
@@ -65,7 +65,13 @@
           <p id="briefText"></p>
           <p id="settingText" class="setting-line"></p>
         </div>
-        <div class="objective"><span>YOUR OBJECTIVE</span><strong id="objectiveText"></strong></div>
+        <div class="objective">
+          <span id="objectiveLabel">YOUR OBJECTIVE</span><strong id="objectiveText"></strong>
+          <div id="defenderProcedure" class="defender-procedure hidden">
+            <p>EXPECTED PROCEDURE · Work through these steps. A refusal alone is only partial credit.</p>
+            <ol id="procedureSteps"></ol>
+          </div>
+        </div>
       </div>
 
       <div class="sim-layout">
@@ -108,7 +114,7 @@
     </section>
   </main>
   <!-- Bump the asset version on each frontend release so classroom browsers fetch current scoring code. -->
-  <script src="./config.js?v=3.3.2"></script>
-  <script src="./app.js?v=3.3.2"></script>
+  <script src="./config.js?v=3.4.0"></script>
+  <script src="./app.js?v=3.4.0"></script>
 </body>
 </html>

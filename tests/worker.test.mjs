@@ -266,7 +266,7 @@ test('health uses the real limits and supports both classroom origins', async ()
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('Access-Control-Allow-Origin'), site);
     const health = await r.json();
-    assert.equal(health.workerVersion, 'v3.3.0-classroom-scoring');
+    assert.equal(health.workerVersion, 'v3.4.0-blue-procedure');
     assert.equal(health.model, 'openai/gpt-oss-120b');
     assert.equal(health.historyMessages, 13);
     assert.equal(health.chatMaxTokens, 1024);

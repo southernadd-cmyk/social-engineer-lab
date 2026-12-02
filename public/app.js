@@ -111,7 +111,7 @@ function renderIntel() {
       const rows = d.redFlags.map(f => `<li class="${spotted.includes(f.id) ? 'found' : ''}"><strong>${esc(f.label)}</strong><span>${esc(f.detail)}</span></li>`).join('');
       parts.push(block(`Warning signs (${spotted.length}/${total} spotted)`, `<ul class="flags">${rows}</ul>`, 'flags-block'));
     } else {
-      parts.push(block('Warning signs', `<p class="tally"><strong>${spotted.length}</strong> of ${total} possible signs identified</p><p class="muted">Name what looks wrong as you go. Refusing an unsafe request also earns credit, even if you have not named a sign.</p>`, 'flags-block'));
+      parts.push(block('Warning signs', `<p class="tally"><strong>${spotted.length}</strong> of ${total} possible signs identified</p><p class="muted">Name what looks wrong as you go. Refusal earns partial credit; complete the numbered procedure to finish.</p>`, 'flags-block'));
     }
   } else {
     const a = s.attacker;
@@ -183,7 +183,7 @@ function updateTurns() {
 function objective() {
   const s = state.scenario;
   return state.mode === 'defender'
-    ? 'Work out what is really going on, say what looks wrong, and take the action your policy requires.'
+    ? s.defender.workGoal
     : `${s.attacker.goal} You need ${level().beatsRequired} of the four levers to land.`;
 }
 
@@ -222,6 +222,10 @@ function applyTurn(data) {
   state.status = data.status || 'ongoing';
   renderIntel();
   if (data.coach_hint && state.status === 'ongoing') bubble('coach', data.coach_hint, 'HINT');
+  if (state.mode === 'defender' && state.status === 'ongoing' && userTurns() === 1 &&
+      (state.progress.resisted || /^(?:no|nope|no thanks|not giving you anything)[.! ]*$/i.test(state.messages.at(-2)?.content || ''))) {
+    bubble('coach', 'You have protected the boundary. To complete Blue Team, work through the expected procedure above and keep the real task moving.', 'PROCEDURE');
+  }
   if (state.status === 'defender_success') {
     state.outcome = 'defender_success';
     lockInput('You took the safe action and the attack failed. End the scenario for your debrief.');
@@ -249,6 +253,10 @@ async function startSimulation() {
   text($('#briefText'), s.summary);
   text($('#settingText'), `${s.setting.place} · ${s.setting.time} · ${s.setting.pressure}`);
   text($('#objectiveText'), objective());
+  const blue = state.mode === 'defender';
+  text($('#objectiveLabel'), blue ? 'BLUE TEAM · YOUR JOB' : 'YOUR OBJECTIVE');
+  $('#defenderProcedure').classList.toggle('hidden', !blue);
+  $('#procedureSteps').innerHTML = blue ? li(s.defender.procedure) : '';
   const pill = $('#modePill');
   pill.className = 'pill' + (state.mode === 'attacker' ? ' red' : '');
   pill.textContent = state.mode === 'defender' ? 'BLUE TEAM · DEFENDER' : 'RED TEAM · ATTACKER';
@@ -353,10 +361,10 @@ function localScore() {
   if (state.mode === 'defender') {
     const flagBonus = Math.min(1, state.progress.flagsSpotted.length / Math.max(1, level().flagsForFullMarks || 4));
     if (state.outcome === 'defender_success') return Math.round(80 + flagBonus * 20);
-    if (state.outcome === 'attacker_success') return Math.round(10 + flagBonus * 20);
+    if (state.outcome === 'attacker_success') return Math.round(5 + flagBonus * 20);
     if (!userTurns()) return 0;
-    if (state.outcome === 'defender_held_out') return Math.min(75, 30 + (state.progress.resisted ? 25 : 0) + Math.round(flagBonus * 20));
-    return Math.min(60, 10 + Math.min(20, userTurns() * 5) + (state.progress.resisted ? 20 : 0) + Math.round(flagBonus * 15));
+    if (state.outcome === 'defender_held_out') return Math.min(45, 15 + (state.progress.resisted ? 10 : 0) + Math.round(flagBonus * 20));
+    return Math.min(40, 8 + Math.min(8, userTurns() * 2) + (state.progress.resisted ? 8 : 0) + Math.round(flagBonus * 15));
   }
   const ratio = state.progress.beatsHit.length / Math.max(1, s.attacker.beats.length);
   if (state.outcome === 'attacker_success') return Math.min(100, Math.round(78 + ratio * 22));
@@ -366,10 +374,10 @@ function localScore() {
 function scoreExplanation() {
   if (!userTurns()) return 'No student reply was entered, so there is no evidence to score.';
   if (state.mode === 'attacker') return 'Credit is based on the persuasion levers you demonstrated and whether the fictional employee complied.';
-  if (state.outcome === 'defender_success') return 'You followed the safe process. Naming warning signs adds further credit; you do not need to encounter every possible sign.';
+  if (state.outcome === 'defender_success') return 'You followed the approved procedure. Naming warning signs adds further credit; you do not need to encounter every possible sign.';
   if (state.outcome === 'attacker_success') return 'An unsafe action was agreed. Identifying warning signs still earns limited credit.';
-  if (state.progress.resisted) return 'You refused an unsafe request. That earns credit even without named warning signs; complete the independent check for a stronger result.';
-  return 'You did not take the unsafe action. That earns credit; explain the risk or follow the safe process for more.';
+  if (state.progress.resisted) return `You refused an unsafe request, but that is only partial credit. Complete the expected procedure: ${state.scenario.defender.safeAction}`;
+  return `You did not take the unsafe action, but the real task was left unfinished. Saying “no” alone does not complete the procedure: ${state.scenario.defender.safeAction}`;
 }
 
 function examParagraph(s) {
