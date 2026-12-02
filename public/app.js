@@ -5,7 +5,7 @@ const state = {
   difficulties: {},
   difficulty: 'medium',
   messages: [],
-  progress: { beatsHit: [], flagsSpotted: [] },
+  progress: { beatsHit: [], flagsSpotted: [], resisted: false },
   status: 'ongoing',
   outcome: 'unresolved',
   busy: false
@@ -111,7 +111,7 @@ function renderIntel() {
       const rows = d.redFlags.map(f => `<li class="${spotted.includes(f.id) ? 'found' : ''}"><strong>${esc(f.label)}</strong><span>${esc(f.detail)}</span></li>`).join('');
       parts.push(block(`Warning signs (${spotted.length}/${total} spotted)`, `<ul class="flags">${rows}</ul>`, 'flags-block'));
     } else {
-      parts.push(block('Warning signs', `<p class="tally"><strong>${spotted.length}</strong> of ${total} identified so far</p><p class="muted">Name what looks wrong as you go — it counts towards your score.</p>`, 'flags-block'));
+      parts.push(block('Warning signs', `<p class="tally"><strong>${spotted.length}</strong> of ${total} possible signs identified</p><p class="muted">Name what looks wrong as you go. Refusing an unsafe request also earns credit, even if you have not named a sign.</p>`, 'flags-block'));
     }
   } else {
     const a = s.attacker;
@@ -237,7 +237,7 @@ async function startSimulation() {
   if (!state.scenario || state.busy) return;
   const s = state.scenario;
   state.messages = [];
-  state.progress = { beatsHit: [], flagsSpotted: [] };
+  state.progress = { beatsHit: [], flagsSpotted: [], resisted: false };
   state.status = 'ongoing';
   state.outcome = 'unresolved';
   $('#message').value = '';
@@ -326,7 +326,7 @@ function renderFlagReview() {
     wrap.innerHTML = `<h3>Warning signs in this scenario — you identified ${state.progress.flagsSpotted.length} of ${s.defender.redFlags.length}</h3>
       <ul class="flags review">${rows}</ul>
       <p class="safe-action"><strong>The safe action was:</strong> ${esc(s.defender.safeAction)}</p>
-      <p class="muted">The list covers the whole scenario. Some signs may not have appeared before you ended the contact.</p>`;
+      <p class="muted">These are possible signs over the whole scenario. Unmarked signs may never have appeared in your conversation.</p>`;
   } else {
     const rows = s.attacker.beats.map(b => {
       const got = state.progress.beatsHit.includes(b.id);
@@ -351,15 +351,25 @@ function outcomeText() {
 function localScore() {
   const s = state.scenario;
   if (state.mode === 'defender') {
-    const ratio = state.progress.flagsSpotted.length / Math.max(1, s.defender.redFlags.length);
-    if (state.outcome === 'defender_success') return Math.min(100, Math.round(82 + ratio * 18));
-    if (state.outcome === 'attacker_success') return Math.round(30 + ratio * 35);
+    const flagBonus = Math.min(1, state.progress.flagsSpotted.length / Math.max(1, level().flagsForFullMarks || 4));
+    if (state.outcome === 'defender_success') return Math.round(80 + flagBonus * 20);
+    if (state.outcome === 'attacker_success') return Math.round(10 + flagBonus * 20);
     if (!userTurns()) return 0;
-    return Math.round(ratio * 50);
+    if (state.outcome === 'defender_held_out') return Math.min(75, 30 + (state.progress.resisted ? 25 : 0) + Math.round(flagBonus * 20));
+    return Math.min(60, 10 + Math.min(20, userTurns() * 5) + (state.progress.resisted ? 20 : 0) + Math.round(flagBonus * 15));
   }
   const ratio = state.progress.beatsHit.length / Math.max(1, s.attacker.beats.length);
   if (state.outcome === 'attacker_success') return Math.min(100, Math.round(78 + ratio * 22));
   return Math.round(ratio * 70);
+}
+
+function scoreExplanation() {
+  if (!userTurns()) return 'No student reply was entered, so there is no evidence to score.';
+  if (state.mode === 'attacker') return 'Credit is based on the persuasion levers you demonstrated and whether the fictional employee complied.';
+  if (state.outcome === 'defender_success') return 'You followed the safe process. Naming warning signs adds further credit; you do not need to encounter every possible sign.';
+  if (state.outcome === 'attacker_success') return 'An unsafe action was agreed. Identifying warning signs still earns limited credit.';
+  if (state.progress.resisted) return 'You refused an unsafe request. That earns credit even without named warning signs; complete the independent check for a stronger result.';
+  return 'You did not take the unsafe action. That earns credit; explain the risk or follow the safe process for more.';
 }
 
 function examParagraph(s) {
@@ -379,8 +389,10 @@ function buildLocalDebrief() {
     const notGot = s.defender.redFlags.filter(f => !state.progress.flagsSpotted.includes(f.id));
     strengths = got.slice(0, 4).map(f => `Recognised: ${f.label}.`);
     if (state.outcome === 'defender_success') strengths.unshift('Committed to the correct independent verification / safe action.');
+    else if (state.progress.resisted) strengths.unshift('Refused the unsafe request. Independent verification is the next step.');
+    else if (userTurns() && state.outcome !== 'attacker_success') strengths.unshift('Did not agree to the unsafe action.');
     if (!strengths.length) strengths.push('No defensive action or warning-sign identification was demonstrated.');
-    missed = notGot.slice(0, 4).map(f => `Not recorded: ${f.label}. ${f.detail}`);
+    missed = notGot.slice(0, 4).map(f => `May arise later: ${f.label}. ${f.detail}`);
   } else {
     const got = s.attacker.beats.filter(b => state.progress.beatsHit.includes(b.id));
     const notGot = s.attacker.beats.filter(b => !state.progress.beatsHit.includes(b.id));
@@ -409,6 +421,7 @@ function renderDebrief(d) {
   $('#scoreRing').style.background = `conic-gradient(var(--green) 0 ${score}%,#20344f ${score}% 100%)`;
   text($('#classification'), d.classification || state.scenario.channel);
   text($('#outcome'), d.outcome || 'Simulation complete.');
+  text($('#scoreExplanation'), scoreExplanation());
   $('#strengths').innerHTML = li(d.strengths);
   $('#missed').innerHTML = li(d.missed_clues);
   $('#controls').innerHTML = li(d.recommended_controls);
@@ -438,6 +451,7 @@ async function copyReport() {
     `Outcome: ${$('#outcome').textContent}`,
     progressLine,
     `Score: ${$('#score').textContent}/100`,
+    `Why: ${$('#scoreExplanation').textContent}`,
     '', 'Strengths:', ...$$('#strengths li').map(x => '- ' + x.textContent),
     '', 'Other warning signs / levers to consider:', ...$$('#missed li').map(x => '- ' + x.textContent),
     '', 'Recommended controls:', ...$$('#controls li').map(x => '- ' + x.textContent),

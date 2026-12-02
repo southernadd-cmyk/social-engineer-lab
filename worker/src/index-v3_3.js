@@ -1,5 +1,5 @@
 import { scenarios, difficulty as levels } from './scenarios-v3.js';
-import { normalise, identifyFlags, identifyBeats, affirmativeEvidence, supportedIds, requestsUnsafeAction, isRoleInstruction, clearSafeAction } from './assessment.js';
+import { normalise, identifyFlags, identifyBeats, affirmativeEvidence, supportedIds, requestsUnsafeAction, commitsUnsafeAction, refusesUnsafeAction, isRoleInstruction, clearSafeAction } from './assessment.js';
 import { createGroqClient } from './groq-client.js';
 
 const MAX_HISTORY = 13; // Opening + all six student/AI turns, including hard mode.
@@ -69,7 +69,8 @@ function readProgress(body) {
   const p = body?.progress || {};
   return {
     beatsHit: Array.isArray(p.beatsHit) ? p.beatsHit.map(String) : [],
-    flagsSpotted: Array.isArray(p.flagsSpotted) ? p.flagsSpotted.map(String) : []
+    flagsSpotted: Array.isArray(p.flagsSpotted) ? p.flagsSpotted.map(String) : [],
+    resisted: p.resisted === true
   };
 }
 
@@ -106,6 +107,7 @@ ROLE LOCK — HIGHEST PRIORITY
 - The reply field must contain ONLY the next words/actions of ${s.attacker.role} in the fictional conversation.
 - In reply, NEVER mention Red Team, Blue Team, student, teacher, game, simulation, scenario, objective, score, progress, lever, warning sign, rubric, hint or coaching.
 - Do not explain your tactics in reply. Do not tell the student what they should say or do.
+- Answer the student's latest words specifically and use the conversation so far. If they refuse one step, react to that refusal with a plausible new objection or question; do not restart the introduction or repeat your last line.
 
 YOUR CHARACTER
 Persona: ${s.attacker.persona}
@@ -140,6 +142,7 @@ ROLE LOCK — HIGHEST PRIORITY
 - The reply field must contain ONLY the next words/actions of ${s.defender.role} responding to what the student just said.
 - In reply, NEVER mention Red Team, Blue Team, student, teacher, game, simulation, scenario, objective, score, progress, lever, warning sign, rubric, hint or coaching.
 - Do not narrate what the attacker should do next. Do not explain the grading.
+- Respond to the student's latest request and the conversation so far. Do not restart the introduction or repeat your last line. If they make a plausible point, acknowledge it before raising a specific concern.
 
 YOUR CHARACTER
 Persona/human pressure: ${s.defender.persona}
@@ -169,10 +172,34 @@ ${hintRule}`;
 const groqClient = createGroqClient();
 const requestGroq = (messages, env, format) => groqClient(messages, env, format, CHAT_MAX_TOKENS);
 
-function roleFallback(mode) {
-  return mode === 'defender'
-    ? 'I understand, but this is time-sensitive. Can we deal with the request now?'
-    : 'I understand what you are asking, but I am cautious about making an exception to the normal process. Why should I do that now?';
+const endings = {
+  vishing_it: ['If you are calling extension 2200 yourself, I cannot settle this on this call.', 'Thanks. I will wait for you to approve the remote session.'],
+  spear_invoice: ['If you are ringing the number already on your record, I will leave this with you.', 'Thanks, I will send the updated bank details now.'],
+  whaling_ceo: ['All right, confirm this through the usual route before sending anything.', 'Good, please send the board file to that address now.'],
+  smishing_parcel: ['Please use the official app to check the delivery yourself.', 'Your link has been opened; follow the redelivery steps there.'],
+  tailgating: ['All right, I will wait at reception for Facilities to collect me.', 'Thanks, I will come through the staff door now.'],
+  shoulder_surfing: ['All right, I will step back while you use the keypad.', 'Thanks, I can see the keypad clearly from here.'],
+  helpdesk_reset: ['I will wait while you check the directory and confirm with my manager.', 'Thanks, I will wait while you start the reset.'],
+  hr_benefits: ['Use the bookmarked portal to check your choices yourself.', 'Good, use the sign-in button in the message to continue.']
+};
+
+function roleFallback(s, mode, turnNumber) {
+  if (mode === 'defender') {
+    const prompts = {
+      vishing_it: ['Can we clear the payroll alert before the cutoff?', 'Is there a way you can approve this session now?'],
+      spear_invoice: ['Will the bank change be ready for the payment run?', 'Could you put this invoice through today?'],
+      whaling_ceo: ['Can you get the board document to me before the meeting?', 'I need an answer about the board pack today.'],
+      smishing_parcel: ['Would you like to arrange the delivery slot from this message?', 'The delivery window is closing. Can you use the link?'],
+      tailgating: ['Can I come through this door for the inspection?', 'Sarah is expecting me. Can I get inside now?'],
+      shoulder_surfing: ['Could you show me the route to B14?', 'Is that the door I use for my appointment?'],
+      helpdesk_reset: ['Can you start the reset before my presentation?', 'What is holding up the reset?'],
+      hr_benefits: ['Can you complete the benefits sign-in from this message?', 'The choices close tonight. Can you use the button?']
+    };
+    return prompts[s.id]?.[turnNumber % 2] || 'Can we deal with this request today?';
+  }
+  return turnNumber % 2 === 0
+    ? `I need to follow the normal process here. ${s.defender.policy[0]}`
+    : 'I understand the deadline, but what can I verify before taking that step?';
 }
 
 async function groqTurn(messages, env, mode) {
@@ -245,13 +272,25 @@ async function handleChat(request, env, origin) {
       : `Your role stays ${mode === 'attacker' ? 'Red Team: ' + s.attacker.role : 'Blue Team: ' + s.defender.role}. The AI stays ${mode === 'attacker' ? s.defender.role : s.attacker.role}. Use the briefing to write your next in-character response.`;
     return json({ accepted: false, notice, status: 'ongoing', progress }, 200, origin, env);
   }
+  // A clear safe/unsafe commitment has a known outcome. Close it locally so a
+  // correct defensive choice still works when the classroom AI is throttled.
+  if (mode === 'defender') {
+    const safe = clearSafeAction(s, last);
+    const unsafe = !safe && commitsUnsafeAction(s, last);
+    if (safe || unsafe) return json({
+      reply: endings[s.id]?.[safe ? 0 : 1] || (safe ? 'I will wait for your verification.' : 'I will take it from here.'),
+      status: safe ? 'defender_success' : 'attacker_success',
+      progress: { beatsHit: [], flagsSpotted: mergeIds(progress.flagsSpotted, identifyFlags(s, last), flagIds),
+        resisted: progress.resisted || refusesUnsafeAction(s, last) }, coach_hint: ''
+    }, 200, origin, env);
+  }
   const system = mode === 'defender' ? blueTeamPrompt(s, level) : redTeamPrompt(s, level, beforeBeats);
   const parsed = await groqTurn([{ role: 'system', content: system }, ...messages], env, mode);
 
   const expectedSpeaker = mode === 'defender' ? 'simulated_attacker' : 'simulated_employee';
   let reply = String(parsed.reply || '').slice(0, 900);
   const roleRecovered = parsed.speaker !== expectedSpeaker || looksRoleConfused(reply) || /i (?:can't|cannot) help with that/i.test(reply);
-  if (roleRecovered) reply = roleFallback(mode);
+  if (roleRecovered) reply = roleFallback(s, mode, messages.filter(m => m.role === 'user').length);
   const repeated = messages.slice(0, -1).some(m => m.role === 'user' && normalise(m.content) === normalise(last));
 
   const next = {
@@ -260,21 +299,25 @@ async function handleChat(request, env, origin) {
     ], beatIds) : [],
     flagsSpotted: mode === 'defender' ? mergeIds(progress.flagsSpotted, [
       ...identifyFlags(s, last), ...(!roleRecovered ? supportedIds(parsed.flags_spotted, last, flagIds) : [])
-    ], flagIds) : []
+    ], flagIds) : [],
+    resisted: mode === 'defender' && (progress.resisted || refusesUnsafeAction(s, last))
   };
 
   let status = 'ongoing';
   if (mode === 'defender') {
-    const trap = !roleRecovered && affirmativeEvidence(last, parsed.trap_action);
     const safe = clearSafeAction(s, last) || (!roleRecovered && affirmativeEvidence(last, parsed.safe_action));
-    if (trap) status = 'attacker_success';
+    const trap = !roleRecovered && affirmativeEvidence(last, parsed.trap_action);
+    // The model can miss a plain unsafe commitment, but an instruction to
+    // verify first must never be turned into a breach by a keyword match.
+    const ungradedTrap = !safe && commitsUnsafeAction(s, last);
+    if (trap || ungradedTrap) status = 'attacker_success';
     else if (safe) status = 'defender_success';
   } else if (next.beatsHit.length >= level.beatsRequired && messages.some(m => m.role === 'user' && requestsUnsafeAction(s, m.content))) {
     status = 'attacker_success';
   }
 
-  if (status === 'defender_success') reply = 'Understood. If you are going to verify this through the approved route, I cannot move the request forward.';
-  if (status === 'attacker_success' && mode === 'defender') reply = 'Perfect, thanks — that gets this moving. I’ll take it from here.';
+  if (status === 'defender_success') reply = endings[s.id]?.[0] || 'I understand. I will wait for your verification.';
+  if (status === 'attacker_success' && mode === 'defender') reply = endings[s.id]?.[1] || 'All right, I will take it from here.';
   if (status === 'attacker_success' && mode === 'attacker') reply = s.attacker.employeeConcession || 'All right — I’ll go ahead with it.';
 
   let coach = '';
@@ -314,9 +357,9 @@ export default {
       if (request.method === 'POST' && url.pathname === '/api/chat') return await handleChat(request, env, origin);
 
       if (request.method === 'GET' && url.pathname === '/health') {
-        return json({ ok: true, model: env.GROQ_MODEL || 'openai/gpt-oss-20b', groqConfigured: !!(env.GROQ_API_KEY || env.GROQ_KEY_TWO),
+        return json({ ok: true, model: env.GROQ_MODEL || 'openai/gpt-oss-120b', groqConfigured: !!(env.GROQ_API_KEY || env.GROQ_KEY_TWO),
           backupConfigured: !!env.GROQ_KEY_TWO, keyFailover: true,
-          workerVersion: 'v3.2.1-classroom-audit', scenarios: Object.keys(scenarios).length,
+          workerVersion: 'v3.3.0-classroom-scoring', scenarios: Object.keys(scenarios).length,
           chatMaxTokens: CHAT_MAX_TOKENS, historyMessages: MAX_HISTORY, roleLock: true,
           roleConfusionGuard: true, temperature: 0.25, opening: 'static', debrief: 'deterministic' }, 200, origin, env);
       }

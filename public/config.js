@@ -11,8 +11,8 @@ window.SELAB_API_BASE = 'https://social-engineer-lab-api.mr-adam-clement.workers
 
 // Explain how warning-sign identification contributes to the report.
 window.addEventListener('DOMContentLoaded', () => {
-  const standardHelp = 'Spot something suspicious? Say it in your chat response and explain what looks wrong. Each distinct warning sign you identify is counted here. You still need to take the correct safe action to stop the attack.';
-  const guidedHelp = 'Use this as a checklist. When you notice one of these warning signs, mention it in your reply to the attacker. It will turn green when the simulator recognises it. You still need to take the correct safe action to stop the attack.';
+  const standardHelp = 'Spot something suspicious? Explain it in your reply. Refusing an unsafe request earns credit too. Completing the approved safe process stops the attack.';
+  const guidedHelp = 'Use this as a checklist. Mention signs you spot so they turn green. Refusing an unsafe request earns credit too; follow the approved process to stop the attack.';
 
   const enhanceWarningHelp = () => {
     document.querySelectorAll('.flags-block').forEach(block => {

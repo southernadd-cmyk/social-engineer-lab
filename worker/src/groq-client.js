@@ -18,7 +18,7 @@ export function createGroqClient({ fetcher = (...args) => fetch(...args), now = 
     // Reuse the exact request body so mode, full history and grading instructions
     // survive failover without consuming a second student turn.
     const body = JSON.stringify({
-      model: env.GROQ_MODEL || 'openai/gpt-oss-20b', messages,
+      model: env.GROQ_MODEL || 'openai/gpt-oss-120b', messages,
       temperature: 0.25, max_completion_tokens: maxTokens,
       reasoning_effort: 'low', include_reasoning: false,
       response_format: responseFormat

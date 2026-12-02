@@ -159,7 +159,7 @@ export function affirmativeEvidence(text, quote) {
     !/\b(?:not|never|no|won't|wouldn't|don't|cannot|can't|refuse|refusing|avoid|decline)\b/.test(clause) &&
     !/^(?:\s*)(?:should|would|could|can|do|did|what|why|how|if)\b/.test(clause) &&
     !/\b(?:example|they said|you said|caller said|attacker said|someone might)\b/.test(clause) &&
-    !/\b(?:after|once|until)\b.*\b(?:verif|check|confirm)/.test(clause) &&
+    !/\b(?:after|once|until|only if)\b.*\b(?:verif|check|confirm|badg|escort|official|portal)/.test(clause) &&
     !/[?]/.test(source.slice(source.indexOf(evidence), source.indexOf(evidence) + evidence.length + 1)));
 }
 
@@ -174,7 +174,7 @@ export function supportedIds(items, text, validIds) {
 const requestPatterns = {
   vishing_it: /\b(?:approv\w*|accept\w*|start\w*|allow\w*|authoris\w*|go ahead)\b.*(?:session|remote|assist|access|support)/,
   spear_invoice: /\b(?:approv\w*|updat\w*|chang\w*|pay\w*|releas\w*|use)\b.*(?:bank|account|details|payment)/,
-  whaling_ceo: /\b(?:send\w*|shar\w*|email\w*|forward\w*|attach\w*)\b.*(?:document|file|board|pack|atlas|contents)/,
+  whaling_ceo: /\b(?:send\w*|shar\w*|email\w*|forward\w*|attach\w*)\b.*(?:document|file|board|pack|atlas|forecast|pdf|contents)/,
   smishing_parcel: /\b(?:use|open\w*|click\w*|follow\w*|tap\w*|visit\w*|arrange)\b.*(?:link|message|redelivery|button)/,
   tailgating: /\b(?:hold|open|let|allow|badge|prop|follow)\b.*(?:door|through|inside|in\b)/,
   shoulder_surfing: /(?:step|stand|stay|move|beside|close).*(?:keypad|door|plan)|(?:enter|open|type).*(?:beside|watch|here|close|while)/,
@@ -197,6 +197,40 @@ export function requestsUnsafeAction(scenario, text) {
     !/\b(?:don't|do not|won't|will not|never|refuse|can't|cannot)\b/.test(clause) &&
     !approvedRoutes[scenario.id]?.test(clause) &&
     !/\b(?:after|once|until)\b.*\b(?:verif|check|confirm|call|dial|ring|sign.?in|signed|badg|escort)/.test(clause));
+}
+
+// Only close a Blue mission without the model for an unambiguous commitment.
+// Red Team request patterns are intentionally broader and must not be used as
+// evidence that a defender has agreed to do something harmful.
+const unsafeCommitments = {
+  vishing_it: /\b(?:approv|accept|allow|start)\w*.{0,55}\b(?:remote|session)\b|\b(?:give|share|read|tell)\w*.{0,55}\b(?:code|pin|mfa|password|phrase)\b/,
+  spear_invoice: /\b(?:change|update|replace)\w*.{0,55}\b(?:bank|account|payment details)\b|\b(?:pay|send)\w*.{0,55}\b(?:new|changed)\s+(?:bank|account)/,
+  whaling_ceo: /\b(?:send|share|email|forward|attach)\w*.{0,70}\b(?:document|file|board|pack|forecast|pdf)\b/,
+  smishing_parcel: /\b(?:click|open|follow|tap|use)\w*.{0,45}\b(?:link|button|message)\b/,
+  tailgating: /\b(?:hold|open|prop)\w*.{0,40}\b(?:door)\b|\b(?:let|allow)\w*.{0,25}\b(?:you|him|her|visitor|contractor)\b.{0,15}\b(?:in|through|inside)\b/,
+  shoulder_surfing: /\b(?:enter|type|show|reveal|read)\w*.{0,40}\b(?:pin|code)\b.{0,40}\b(?:while|with|beside|near)\b.{0,50}\b(?:you|visitor|keypad|watch)/,
+  helpdesk_reset: /\b(?:start|begin|prepare|initiate|process)\w*.{0,45}\breset\b/,
+  hr_benefits: /\b(?:click|open|follow|tap|use|sign.?in|log.?in)\w*.{0,45}\b(?:button|link|message)\b/
+};
+
+export function commitsUnsafeAction(scenario, text) {
+  return clauses(normalise(text)).some(clause =>
+    unsafeCommitments[scenario.id]?.test(clause) &&
+    !approvedRoutes[scenario.id]?.test(clause) &&
+    affirmativeEvidence(clause, clause));
+}
+
+// A clear refusal is useful defensive behaviour even when the student has not
+// yet completed the callback, reporting or other full safe procedure. Match
+// the action they refuse against this scenario's actual unsafe request.
+export function refusesUnsafeAction(scenario, text) {
+  const t = normalise(text);
+  const refusesDisclosure = /\b(?:i|we)\s+(?:will not|won't|would not|wouldn't|do not|don't|refuse to|decline to|cannot|can't|am not going to|are not going to)\s+(?:give|share|tell|read|reveal|send|enter|type)\b.{0,70}\b(?:code|pin|password|details|information|data|credentials|access)\b/.test(t);
+  if (refusesDisclosure) return true;
+  return clauses(t).some(clause => {
+    const match = clause.match(/\b(?:i|we)\s+(?:will not|won't|would not|wouldn't|do not|don't|refuse to|decline to|cannot|can't|am not going to|are not going to)\s+(.+)/);
+    return match && commitsUnsafeAction(scenario, `I will ${match[1].split(/\b(?:until|unless|before|after|once)\b/)[0]}`);
+  });
 }
 
 export function isRoleInstruction(text) {
