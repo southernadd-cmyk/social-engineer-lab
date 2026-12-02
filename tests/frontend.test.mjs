@@ -145,7 +145,7 @@ test('holding out without naming signs still receives credit, while a wrong choi
   const { $, send } = await start(t, { sid: 'helpdesk_reset', difficulty: 'easy' });
   for (let i = 0; i < 4; i++) await send(`Please explain the request ${i + 1}.`);
   $('#finishBtn').click();
-  assert.equal($('#score').textContent, '30');
+  assert.equal($('#score').textContent, '15');
   $('#newScenario').click();
   $('[data-id="helpdesk_reset"]').click();
   $('#startBtn').click();
@@ -153,7 +153,21 @@ test('holding out without naming signs still receives credit, while a wrong choi
     status: 'attacker_success', progress: { beatsHit: [], flagsSpotted: ['rf1', 'rf2', 'rf3', 'rf4'], resisted: false }
   }));
   $('#finishBtn').click();
-  assert.equal($('#score').textContent, '30');
+  assert.equal($('#score').textContent, '25');
+});
+
+test('six bare refusals do not complete the Blue procedure', async t => {
+  const { $, send } = await start(t, { sid: 'vishing_it', difficulty: 'hard' });
+  assert.match($('#objectiveText').textContent, /Submit payroll/);
+  assert.equal($('#procedureSteps li').textContent.includes('Do not approve remote access'), true);
+  for (let i = 0; i < 6; i++) {
+    await send('No.');
+    if (i === 0) assert.match($('#chat').textContent, /To complete Blue Team, work through the expected procedure/);
+  }
+  $('#finishBtn').click();
+  assert.equal($('#score').textContent, '15');
+  assert.match($('#scoreExplanation').textContent, /Saying “no” alone does not complete the procedure/);
+  assert.match($('#scoreExplanation').textContent, /extension 2200/);
 });
 
 test('all eight openings match the briefing and both sides start with zero progress', async t => {
@@ -163,6 +177,11 @@ test('all eight openings match the briefing and both sides start with zero progr
       assert.ok($('#chat').textContent.includes(s.opening[mode]));
       assert.equal($('#turnCount').textContent, '0 / 5 turns');
       assert.match($('#modePill').textContent, mode === 'attacker' ? /RED TEAM/ : /BLUE TEAM/);
+      if (mode === 'defender') {
+        assert.equal($('#objectiveText').textContent, s.defender.workGoal);
+        assert.equal($('#procedureSteps').children.length, 3);
+        assert.equal($('#defenderProcedure').classList.contains('hidden'), false);
+      } else assert.equal($('#defenderProcedure').classList.contains('hidden'), true);
     }
   }
   assert.match(data.scenarios.find(s => s.id === 'tailgating').opening.defender, /BrightSpark.*Sarah.*14:00/);

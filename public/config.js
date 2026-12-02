@@ -5,14 +5,14 @@ window.SELAB_API_BASE = 'https://social-engineer-lab-api.mr-adam-clement.workers
 (() => {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./v3.css?v=3.3.2', document.currentScript.src).href;
+  link.href = new URL('./v3.css?v=3.4.0', document.currentScript.src).href;
   document.head.appendChild(link);
 })();
 
 // Explain how warning-sign identification contributes to the report.
 window.addEventListener('DOMContentLoaded', () => {
-  const standardHelp = 'Spot something suspicious? Explain it in your reply. Refusing an unsafe request earns credit too. Completing the approved safe process stops the attack.';
-  const guidedHelp = 'Use this as a checklist. Mention signs you spot so they turn green. Refusing an unsafe request earns credit too; follow the approved process to stop the attack.';
+  const standardHelp = 'Explain warning signs as you go. Refusing an unsafe request earns partial credit; complete the procedure above to finish the mission.';
+  const guidedHelp = 'Use this as a checklist. Mention signs you spot so they turn green. Refusal alone is partial credit; follow the numbered procedure to finish.';
 
   const enhanceWarningHelp = () => {
     document.querySelectorAll('.flags-block').forEach(block => {

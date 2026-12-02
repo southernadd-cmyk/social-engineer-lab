@@ -18,6 +18,10 @@ for (const s of data.scenarios) {
   const need = ['title', 'channel', 'summary', 'setting', 'defender', 'attacker', 'debrief'];
   for (const key of need) if (!s[key]) throw new Error(`${s.id}: missing ${key}`);
   if (!s.defender.safeAction) throw new Error(`${s.id}: defender.safeAction is required`);
+  if (!s.defender.workGoal || !Array.isArray(s.defender.procedure) || s.defender.procedure.length !== 3 ||
+    s.defender.procedure.some(step => typeof step !== 'string' || !step.trim())) {
+    throw new Error(`${s.id}: Blue Team needs a work goal and three procedure steps`);
+  }
   if (!s.attacker.employeeConcession) throw new Error(`${s.id}: attacker.employeeConcession is required`);
   if (!s.opening?.defender || !s.opening?.attacker) throw new Error(`${s.id}: both opening roles are required`);
   if (!s.debrief.impact || !s.debrief.controlRationale) throw new Error(`${s.id}: specific impact and control explanation are required`);

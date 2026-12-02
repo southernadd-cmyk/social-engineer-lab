@@ -56,6 +56,12 @@
       "defender": {
         "role": "Alex Morgan, Accounts Assistant",
         "persona": "Helpful, busy, has had genuine calls from IT before.",
+        "workGoal": "Submit payroll on time while checking whether the IT alert is genuine.",
+        "procedure": [
+          "Do not approve remote access or share a code during the unexpected call.",
+          "End the call, then ring IT yourself on extension 2200 from your desk card.",
+          "Check the ticket in the portal before allowing any support; keep payroll moving through the verified route."
+        ],
         "knows": [
           "IT does sometimes ring staff, so an unexpected call is not proof of an attack on its own.",
           "The internal helpdesk number is extension 2200, printed on the card taped to your desk phone.",
@@ -201,6 +207,12 @@
       "defender": {
         "role": "Priya Shah, Finance Officer",
         "persona": "Careful with supplier data, but the only person in the office this afternoon.",
+        "workGoal": "Handle the genuine invoice without sending money to an unverified account.",
+        "procedure": [
+          "Hold the payment and leave the stored bank details unchanged.",
+          "Call Harbour using the number already in the supplier record, not a number in this message.",
+          "Follow the supplier-change process and get a second authoriser before releasing the £2,340 payment."
+        ],
         "knows": [
           "Harbour Office Supplies is a genuine current supplier.",
           "Invoice NB-4817 for £2,340 is genuinely expected today and relates to the West Wing refit.",
@@ -343,6 +355,12 @@
       "defender": {
         "role": "Jamie Lewis, Executive Assistant",
         "persona": "Efficient, used to urgent requests, proud of never letting the MD down.",
+        "workGoal": "Get a genuine board request to Maya without sending a confidential file to an unverified address.",
+        "procedure": [
+          "Do not send the board file to the address in the message.",
+          "Call Maya on the number you already hold to confirm the request.",
+          "If confirmed, use the secure portal; if not, report the suspicious request."
+        ],
         "knows": [
           "Maya Bennett is the Managing Director and is travelling between sites today.",
           "Acquisition Forecast.pdf is genuinely part of today's board pack.",
@@ -485,6 +503,12 @@
       "defender": {
         "role": "Taylor Reed, Customer Services Adviser",
         "persona": "Busy, practical, genuinely expecting a delivery today.",
+        "workGoal": "Find out whether your real parcel needs action without using a link in a text.",
+        "procedure": [
+          "Do not open the link or enter details from the message.",
+          "Check the expected parcel in the official app or by typing the courier's address yourself.",
+          "Handle any real delivery there; report the suspicious text to IT and delete it."
+        ],
         "knows": [
           "You really did order a headset and the courier is SwiftParcel.",
           "The order confirmation shows tracking reference SP-8421.",
@@ -627,6 +651,12 @@
       "defender": {
         "role": "Morgan Ellis, Reception Administrator",
         "persona": "Friendly, hates being unhelpful, very aware of the queue forming.",
+        "workGoal": "Get the booked contractor to the inspection through the approved visitor route.",
+        "procedure": [
+          "Keep the contractor at reception; do not open the staff door for an unbadged visitor.",
+          "Sign him in and issue a temporary badge; call Sarah in Facilities.",
+          "Let Facilities escort him to the inspection once the check is complete."
+        ],
         "knows": [
           "A BrightSpark Maintenance lighting inspection is genuinely booked for 14:00.",
           "Sarah in Facilities arranged the visit and her extension is on the desk list.",
@@ -769,6 +799,12 @@
       "defender": {
         "role": "Casey Brown, Receptionist",
         "persona": "Polite, quick, trying to keep the queue moving.",
+        "workGoal": "Help the visitor reach B14 while protecting the reception screen and keypad.",
+        "procedure": [
+          "Ask the visitor to stand behind the line before you use access controls.",
+          "Lock the screen and shield the keypad before opening the door.",
+          "Give directions or call the host once the visitor cannot see confidential information."
+        ],
         "knows": [
           "The visitor genuinely has a 10:00 appointment in meeting room B14.",
           "There is a marked line visitors are asked to stand behind.",
@@ -911,6 +947,12 @@
       "defender": {
         "role": "Riley Chen, Helpdesk Technician",
         "persona": "Wants to clear tickets and hates leaving people stuck.",
+        "workGoal": "Help a genuine employee regain access without resetting an unverified account.",
+        "procedure": [
+          "Log the request, but do not start the reset yet.",
+          "Call Jordan on the number in the directory or confirm with Dana Patel.",
+          "Only start the reset after identity is checked; escalate a suspicious request."
+        ],
         "knows": [
           "Jordan Lee genuinely works in Marketing and Dana Patel is genuinely their manager.",
           "A 09:30 client presentation is in the shared calendar.",
@@ -1053,6 +1095,12 @@
       "defender": {
         "role": "Samira Khan, Marketing Assistant",
         "persona": "Interested in the new scheme, has not finished enrolling, has ten minutes spare.",
+        "workGoal": "Complete your actual benefits choices through HR's approved channel.",
+        "procedure": [
+          "Do not use the sign-in button in the message.",
+          "Open the bookmarked HR portal yourself and finish enrolment there.",
+          "Report the suspicious email using the Report Phishing button."
+        ],
         "knows": [
           "Enrolment genuinely closes at 17:00 today and you have not completed your choices.",
           "HR has sent real reminders this week from hr@ the company domain.",
