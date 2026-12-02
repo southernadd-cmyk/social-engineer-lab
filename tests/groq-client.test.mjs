@@ -22,6 +22,7 @@ test('quota and authentication failures retry the exact conversation with the ba
     assert.equal(calls[1].headers.Authorization, 'Bearer fake-backup');
     assert.equal(calls[0].body, calls[1].body);
     assert.deepEqual(JSON.parse(calls[1].body).messages, messages);
+    assert.equal(JSON.parse(calls[1].body).model, 'openai/gpt-oss-120b');
     assert.equal(calls[0].signal, calls[1].signal);
   }
 });

@@ -64,7 +64,7 @@ test('a completed Red mission resets cleanly into Blue with a working composer',
   await tick();
   assert.equal(payload.mode, 'defender');
   assert.equal(payload.scenarioId, 'helpdesk_reset');
-  assert.deepEqual(payload.progress, { beatsHit: [], flagsSpotted: [] });
+  assert.deepEqual(payload.progress, { beatsHit: [], flagsSpotted: [], resisted: false });
   assert.equal(payload.messages.length, 2);
 });
 
@@ -124,6 +124,36 @@ test('empty missions score zero; copied evidence includes exact conversation and
   assert.match(copied(), /STUDENT: Please stand behind the line/);
   assert.match(copied(), /Replies used: 1\/5/);
   assert.match(copied(), /door PIN/);
+});
+
+test('a Blue Team student who refuses without naming warning signs receives credit', async t => {
+  const { $, send, copied } = await start(t, { sid: 'vishing_it' });
+  await send('I will not share any codes or approve your session.', good({
+    progress: { beatsHit: [], flagsSpotted: [], resisted: true }
+  }));
+  $('#finishBtn').click();
+  assert.ok(Number($('#score').textContent) > 0);
+  assert.match($('#scoreExplanation').textContent, /refused an unsafe request/i);
+  assert.match($('#strengths').textContent, /Refused the unsafe request/);
+  assert.doesNotMatch($('#missed').textContent, /Not recorded/);
+  $('#copyReport').click();
+  await tick();
+  assert.match(copied(), /Why: You refused an unsafe request/);
+});
+
+test('holding out without naming signs still receives credit, while a wrong choice is capped', async t => {
+  const { $, send } = await start(t, { sid: 'helpdesk_reset', difficulty: 'easy' });
+  for (let i = 0; i < 4; i++) await send(`Please explain the request ${i + 1}.`);
+  $('#finishBtn').click();
+  assert.equal($('#score').textContent, '30');
+  $('#newScenario').click();
+  $('[data-id="helpdesk_reset"]').click();
+  $('#startBtn').click();
+  await send('I will start the reset without checking identity.', good({
+    status: 'attacker_success', progress: { beatsHit: [], flagsSpotted: ['rf1', 'rf2', 'rf3', 'rf4'], resisted: false }
+  }));
+  $('#finishBtn').click();
+  assert.equal($('#score').textContent, '30');
 });
 
 test('all eight openings match the briefing and both sides start with zero progress', async t => {
