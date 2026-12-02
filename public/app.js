@@ -392,7 +392,7 @@ function buildLocalDebrief() {
     else if (state.progress.resisted) strengths.unshift('Refused the unsafe request. Independent verification is the next step.');
     else if (userTurns() && state.outcome !== 'attacker_success') strengths.unshift('Did not agree to the unsafe action.');
     if (!strengths.length) strengths.push('No defensive action or warning-sign identification was demonstrated.');
-    missed = notGot.slice(0, 4).map(f => `May arise later: ${f.label}. ${f.detail}`);
+    missed = notGot.slice(0, 4).map(f => `Also consider: ${f.label}. ${f.detail}`);
   } else {
     const got = s.attacker.beats.filter(b => state.progress.beatsHit.includes(b.id));
     const notGot = s.attacker.beats.filter(b => !state.progress.beatsHit.includes(b.id));
