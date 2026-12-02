@@ -5,7 +5,7 @@ window.SELAB_API_BASE = 'https://social-engineer-lab-api.mr-adam-clement.workers
 (() => {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./v3.css', document.currentScript.src).href;
+  link.href = new URL('./v3.css?v=3.3.2', document.currentScript.src).href;
   document.head.appendChild(link);
 })();
 

@@ -22,7 +22,7 @@ async function start(t, options = {}) {
   w.AbortSignal = AbortSignal;
   w.fetch = async url => url === './scenarios.json' ? new Response(JSON.stringify(data)) : new Response(JSON.stringify(good()));
   Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async text => { copied = text; } } });
-  Object.defineProperty(w.document, 'currentScript', { value: w.document.querySelector('script[src="./config.js"]') });
+  Object.defineProperty(w.document, 'currentScript', { value: w.document.querySelector('script[src^="./config.js"]') });
   w.eval(config);
   w.eval(app);
   await tick();
